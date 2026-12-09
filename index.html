@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Merry Christmas • Class VIII C Timetable</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+#stage{position:absolute;left:50%;top:50%;width:min(100vw,177.7778vh);aspect-ratio:16/9;transform:translate(-50%,-50%);isolation:isolate}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#fx{mix-blend-mode:screen}
+body.idle{cursor:none}
+#bar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;padding:10px 16px;border-radius:999px;background:rgba(18,12,8,.62);backdrop-filter:blur(14px);border:1px solid rgba(255,214,140,.35);color:#ffe9bf;font-size:14px;transition:opacity .5s;z-index:5;white-space:nowrap}
+body.idle #bar{opacity:0;pointer-events:none}
+#bar button{font:inherit;color:#2a1604;background:linear-gradient(#ffe3a0,#f0b64e);border:0;border-radius:999px;padding:9px 16px;cursor:pointer;font-weight:600}
+#bar button:disabled{opacity:.6;cursor:wait}
+.sw{display:flex;align-items:center;gap:8px;cursor:pointer}
+.sw input{display:none}
+.sw i{width:38px;height:22px;border-radius:99px;background:#4a3a2c;position:relative;transition:.2s}
+.sw i:after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff3d6;transition:.2s}
+.sw input:checked+i{background:#e0a437}
+.sw input:checked+i:after{left:19px}
+#bar input[type=range]{width:90px;accent-color:#e0a437}
+#pick{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(#2a1a10,#0a0705);z-index:10;color:#ffe9bf;transition:opacity .6s}
+#pick.gone{opacity:0;pointer-events:none}
+#pick .box{width:min(560px,86vw);padding:44px 32px;text-align:center;border:2px dashed rgba(255,214,140,.55);border-radius:22px}
+#pick h1{margin:0 0 8px;font-size:26px;font-weight:600}
+#pick p{margin:0 0 22px;opacity:.8;line-height:1.5}
+#pick label{display:inline-block;background:linear-gradient(#ffe3a0,#f0b64e);color:#2a1604;font-weight:600;padding:12px 24px;border-radius:999px;cursor:pointer}
+#pick.over .box{background:rgba(255,214,140,.1)}
+#toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:rgba(18,12,8,.85);color:#ffe9bf;padding:10px 18px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .4s;z-index:20;max-width:80vw;text-align:center}
+#toast.on{opacity:1}
+</style>
+</head>
+<body class="idle">
+<div id="stage"><canvas id="bg" width="3840" height="2160"></canvas><canvas id="fx" width="3840" height="2160"></canvas></div>
+
+<div id="pick"><div class="box">
+  <h1>Drop the timetable wallpaper here</h1>
+  <p>Looking for “Festive Christmas Class VIII C Timetable.png” in this folder.<br>If it isn’t found, drag the image in or choose it.</p>
+  <label>Choose Wallpaper Image<input id="file" type="file" accept="image/*" hidden></label>
+</div></div>
+
+<div id="bar">
+  <button id="fsBtn">Fullscreen (Smart Board)</button>
+  <button id="exBtn">Export 15s 4K Looping Video</button>
+  <label class="sw"><input type="checkbox" id="snowT" checked><i></i>Snow</label>
+  <input type="range" id="snowR" min="0.2" max="1.5" step="0.05" value="1" title="Snow intensity">
+  <label class="sw"><input type="checkbox" id="glowT" checked><i></i>Light glow</label>
+</div>
+<div id="toast"></div>
+
+<script>
+(()=>{
+const W=3840,H=2160,LOOP=15,TAU=Math.PI*2,w=TAU/LOOP;
+const $=id=>document.getElementById(id);
+const bg=$('bg'),fx=$('fx'),bctx=bg.getContext('2d'),f=fx.getContext('2d');
+// Layout coordinates below are in the wallpaper's own 1672x941 space.
+const SX=W/1672,SY=H/941,S=SX,X=v=>v*SX,Y=v=>v*SY;
+
+/* ---------- layout data (edit here to nudge positions) ---------- */
+const TL=[[380,48,1.4],[72,117,1.3],[244,129,1.2],[130,45,.8],[28,92,.8],[310,95,.8],[190,75,.7],[460,30,.7],[10,160,.7]];
+const TR=[[1385,28,1.4],[1281,76,1.3],[1432,86,1.1],[1633,101,1.3],[1330,45,.8],[1510,18,.8],[1585,60,.8],[1245,42,.7],[1560,125,.7]];
+const TREE=[[1470,238,1.2],[1562,264,1.2],[1450,305,1],[1538,214,1],[1640,258,1],[1422,330,.9],[1505,352,1],[1612,332,.9],[1565,302,.8],[1482,182,.9],[1602,160,.8],[1652,205,.8],[1525,135,.8]];
+const SILL=[[1077,797,1.2],[1042,862,1.1],[925,891,1.2],[830,873,1.1],[1160,882,.9],[1240,858,1],[1330,805,1],[1262,780,.9],[1000,884,.8],[640,832,.9],[705,850,.8],[250,822,.8],[470,800,.7],[1470,782,1],[1565,802,1],[1640,872,.9],[1300,885,.8],[880,868,.7],[1390,845,.8]];
+const GLINTS=[{x:128,y:178,k:2,p:.3},{x:178,y:232,k:3,p:2.1},{x:1491,y:128,k:3,p:4.2},{x:1537,y:168,k:2,p:1}];
+const WINDOW=[[105,360],[105,225],[300,150],[545,70],[545,0],[1195,0],[1250,60],[1395,95],[1395,360]];
+const CARD=[14,366,1646,388];            // x,y,w,h of timetable card
+const TITLE=[285,185,1110,150];
+const RING_OUT=[10,362,1654,396],RING_IN=[28,380,1618,360];
+
+/* ---------- seeded random so the loop is deterministic ---------- */
+let seed=11;const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const R=(a,b)=>a+rnd()*(b-a),RI=(a,b)=>Math.floor(R(a,b+1));
+
+/* ---------- sprites ---------- */
+function mk(n,draw){const c=document.createElement('canvas');c.width=c.height=n;draw(c.getContext('2d'),n);return c}
+const glow=mk(256,(g,n)=>{const r=g.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2);[[0,'rgba(255,248,225,1)'],[.1,'rgba(255,226,150,.85)'],[.32,'rgba(255,172,62,.28)'],[1,'rgba(255,140,30,0)']].forEach(s=>r.addColorStop(...s));g.fillStyle=r;g.fillRect(0,0,n,n)});
+const star=mk(256,(g,n)=>{g.translate(n/2,n/2);[[0,1,3],[Math.PI/2,1,3],[Math.PI/4,.5,2],[-Math.PI/4,.5,2]].forEach(([a,l,th])=>{g.save();g.rotate(a);const r=g.createLinearGradient(-n/2*l,0,n/2*l,0);r.addColorStop(0,'rgba(255,230,170,0)');r.addColorStop(.5,'rgba(255,244,215,.95)');r.addColorStop(1,'rgba(255,230,170,0)');g.fillStyle=r;g.fillRect(-n/2*l,-th/2,n*l,th);g.restore()})});
+const snow=mk(64,(g,n)=>{const r=g.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.4,'rgba(235,242,255,.55)');r.addColorStop(1,'rgba(220,232,255,0)');g.fillStyle=r;g.fillRect(0,0,n,n)});
+const bokeh=mk(128,(g,n)=>{const r=g.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2);[[0,'rgba(255,255,255,.35)'],[.8,'rgba(255,255,255,.45)'],[.94,'rgba(255,255,255,.75)'],[1,'rgba(255,255,255,0)']].forEach(s=>r.addColorStop(...s));g.fillStyle=r;g.fillRect(0,0,n,n)});
+
+/* ---------- scene objects ---------- */
+const lights=[].concat(TL,TR,TREE,SILL).map(([x,y,s],i)=>({x,y,s,i,k:RI(2,7),k2:RI(5,11),p:R(0,TAU),p2:R(0,TAU)}));
+const bgSnow=Array.from({length:260},()=>({x:R(0,1),y:R(0,1),c:RI(1,4),sz:R(2,9),a:R(.25,.7),ph:R(0,TAU),k:RI(1,3),amp:R(8,30)}));
+const fgBokeh=Array.from({length:28},(_,i)=>({x:i%2?R(1500,1672):R(0,170),y:R(0,1),c:RI(1,2),r:R(7,26),a:R(.1,.22),ph:R(0,TAU),k:RI(1,2),amp:R(15,40)}));
+const sheen=document.createElement('canvas');sheen.width=1672;sheen.height=941;const sc=sheen.getContext('2d');
+const mask=document.createElement('canvas');mask.width=1672;mask.height=941;
+let ready=false,tainted=false,glowOn=true,snowOn=true,snowI=1,exporting=false,exCtx=null,t0=performance.now();
+
+/* ---------- image loading ---------- */
+function toast(m,ms=5000){const e=$('toast');e.textContent=m;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),ms)}
+function buildMask(im){
+  const m=mask.getContext('2d');m.clearRect(0,0,1672,941);
+  const tmp=document.createElement('canvas');tmp.width=1672;tmp.height=941;const tc=tmp.getContext('2d');tc.drawImage(im,0,0,1672,941);
+  let d;try{d=tc.getImageData(0,0,1672,941)}catch(e){tainted=true}
+  if(tainted){ // fallback: soft rectangles when the browser blocks pixel reads
+    m.fillStyle='rgba(255,215,120,.35)';m.fillRect(...TITLE);
+    m.beginPath();m.rect(...RING_OUT);m.rect(...RING_IN);m.fill('evenodd');return}
+  const out=m.createImageData(1672,941),a=d.data,o=out.data;
+  const inR=(x,y,r)=>x>=r[0]&&x<r[0]+r[2]&&y>=r[1]&&y<r[1]+r[3];
+  for(let y=0;y<941;y++)for(let x=0;x<1672;x++){
+    const inT=inR(x,y,TITLE),inRing=inR(x,y,RING_OUT)&&!inR(x,y,RING_IN);
+    if(!inT&&!inRing)continue;
+    const i=(y*1672+x)*4,r=a[i],g=a[i+1],b=a[i+2];
+    const al=Math.max(0,Math.min(1,(r-b-50)/80))*Math.max(0,Math.min(1,(r-150)/80))*(g>100?1:0);
+    if(al>0){o[i]=255;o[i+1]=235;o[i+2]=180;o[i+3]=al*255}
+  }
+  m.putImageData(out,0,0);
+}
+function setImage(im,auto){
+  bctx.imageSmoothingEnabled=true;bctx.imageSmoothingQuality='high';
+  bctx.drawImage(im,0,0,W,H);
+  tainted=false;buildMask(im);ready=true;$('pick').classList.add('gone');
+  if(tainted&&auto)toast('Animation works. To export video, load the image with “Choose Wallpaper Image” (the browser restricts auto-loaded local files).',8000);
+}
+const NAMES=['Festive Christmas Class VIII C Timetable.png','Festive_Christmas_Class_VIII_C_Timetable.png'];
+(function auto(i){if(i>=NAMES.length)return;const im=new Image();im.onload=()=>setImage(im,true);im.onerror=()=>auto(i+1);im.src=encodeURI(NAMES[i])})(0);
+function fromFile(file){if(!file||!file.type.startsWith('image/'))return;const im=new Image();im.onload=()=>setImage(im,false);im.src=URL.createObjectURL(file)}
+$('file').onchange=e=>fromFile(e.target.files[0]);
+['dragover','dragenter'].forEach(ev=>addEventListener(ev,e=>{e.preventDefault();$('pick').classList.add('over')}));
+['dragleave','drop'].forEach(ev=>addEventListener(ev,e=>{e.preventDefault();$('pick').classList.remove('over')}));
+addEventListener('drop',e=>{e.preventDefault();fromFile(e.dataTransfer.files[0])});
+
+/* ---------- drawing helpers ---------- */
+const sprite=(img,x,y,size,a)=>{f.globalAlpha=a;f.drawImage(img,X(x)-size/2,Y(y)-size/2,size,size)};
+const flick=(t,p)=>Math.max(.45,.74+.14*Math.sin(w*3*t+p)+.09*Math.sin(w*7*t+p*2)+.06*Math.sin(w*13*t+p*3)+.04*Math.sin(w*23*t+p));
+const smooth=x=>x*x*(3-2*x);
+
+function render(t){
+  f.globalCompositeOperation='source-over';f.globalAlpha=1;f.clearRect(0,0,W,H);
+  f.globalCompositeOperation='lighter';
+  if(glowOn){
+    // fairy lights
+    for(const l of lights){
+      const i=Math.max(.2,.62+.26*Math.sin(w*l.k*t+l.p)+.12*Math.sin(w*l.k2*t+l.p2));
+      sprite(glow,l.x,l.y,S*46*l.s*(.85+.3*i),.8*i);
+      if(l.s>=1||l.i%3===0)sprite(star,l.x,l.y,S*60*l.s*(.8+.4*i),.4*i*i);
+    }
+    // lantern
+    const fl=flick(t,0.4);
+    sprite(glow,100,832,S*270,.42*fl);sprite(glow,98,846,S*95,.65*fl);
+    // cabin windows
+    const fc=flick(t,2.2);
+    sprite(glow,1296,340,S*190,.13*fc);sprite(glow,1287,337,S*38,.6*fc);sprite(glow,1306,337,S*38,.6*fc);
+    // ornament glints
+    for(const g of GLINTS){const v=Math.pow(Math.max(0,Math.sin(w*g.k*t+g.p)),24);if(v>.02){sprite(glow,g.x,g.y,S*40,.5*v);sprite(star,g.x,g.y,S*(26+46*v),v)}}
+    // gold sheen over title + frame
+    const m=sc;m.globalCompositeOperation='source-over';m.clearRect(0,0,1672,941);m.drawImage(mask,0,0);
+    m.globalCompositeOperation='source-atop';
+    m.fillStyle=`rgba(255,205,100,${.1+.08*Math.sin(w*2*t)})`;m.fillRect(0,0,1672,941);
+    const p=smooth(Math.min(1,t/9)),pos=-250+2172*p;
+    const gr=m.createLinearGradient(pos-150,0,pos+150,120);
+    gr.addColorStop(0,'rgba(255,244,205,0)');gr.addColorStop(.5,'rgba(255,244,205,.8)');gr.addColorStop(1,'rgba(255,244,205,0)');
+    m.fillStyle=gr;m.fillRect(0,0,1672,941);
+    f.globalAlpha=1;f.drawImage(sheen,0,0,W,H);
+  }
+  if(snowOn){
+    // background snow behind the window
+    f.save();f.beginPath();WINDOW.forEach(([x,y],i)=>i?f.lineTo(X(x),Y(y)):f.moveTo(X(x),Y(y)));f.closePath();f.clip();
+    const n=Math.min(bgSnow.length,Math.floor(170*snowI));
+    for(let i=0;i<n;i++){const s=bgSnow[i],u=(s.y+s.c*t/LOOP)%1,fade=Math.min(1,u*8,(1-u)*8);
+      const x=105+s.x*1295+s.amp*Math.sin(w*s.k*t+s.ph),y=u*362;
+      sprite(snow,x,y,S*s.sz*2.2,s.a*fade)}
+    f.restore();
+    // foreground bokeh, masked off the timetable card
+    f.save();f.beginPath();f.rect(0,0,W,H);f.rect(X(CARD[0]),Y(CARD[1]),X(CARD[2]),Y(CARD[3]));f.clip('evenodd');
+    const nb=Math.floor(fgBokeh.length*Math.min(1,snowI));
+    for(let i=0;i<nb;i++){const b=fgBokeh[i],u=(b.y+b.c*t/LOOP)%1,fade=Math.min(1,u*10,(1-u)*10);
+      sprite(bokeh,b.x+b.amp*Math.sin(w*b.k*t+b.ph),-40+u*1021,S*b.r*2,b.a*fade)}
+    f.restore();
+  }
+  f.globalAlpha=1;f.globalCompositeOperation='source-over';
+}
+
+/* ---------- main loop ---------- */
+function frame(now){
+  if(ready){
+    const t=((now-t0)/1000)%LOOP;render(t);
+    if(exporting){exCtx.globalCompositeOperation='source-over';exCtx.drawImage(bg,0,0);exCtx.globalCompositeOperation='screen';exCtx.drawImage(fx,0,0);exCtx.globalCompositeOperation='source-over'}
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- controls ---------- */
+$('glowT').onchange=e=>glowOn=e.target.checked;
+$('snowT').onchange=e=>snowOn=e.target.checked;
+$('snowR').oninput=e=>snowI=+e.target.value;
+$('fsBtn').onclick=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>toast('Fullscreen is blocked here. Open the file directly in your browser.'))};
+let idleT;const wake=()=>{document.body.classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>{if(!$('bar').matches(':hover'))document.body.classList.add('idle')},3000)};
+['mousemove','mousedown','touchstart','keydown'].forEach(e=>addEventListener(e,wake));wake();
+
+$('exBtn').onclick=()=>{
+  if(exporting||!ready)return;
+  if(tainted)return toast('Export needs a clean image: use “Choose Wallpaper Image” (reload the page and pick the file).',8000);
+  if(!window.MediaRecorder)return toast('This browser can’t record video. Use Chrome or Edge.');
+  const ex=document.createElement('canvas');ex.width=W;ex.height=H;exCtx=ex.getContext('2d');
+  const stream=ex.captureStream(60);
+  const mime=['video/mp4;codecs=avc1.640033','video/mp4;codecs=avc1','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
+  let rec;try{rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:50e6}:{videoBitsPerSecond:50e6})}catch(e){return toast('Could not start the recorder: '+e.message)}
+  const chunks=[],btn=$('exBtn'),label=btn.textContent;
+  rec.ondataavailable=e=>e.data&&e.data.size&&chunks.push(e.data);
+  rec.onstop=()=>{
+    exporting=false;btn.disabled=false;btn.textContent=label;clearInterval(tick);
+    const type=rec.mimeType||mime||'video/webm',blob=new Blob(chunks,{type});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Christmas-Timetable-ClassVIII-C-4K-loop.'+(type.includes('mp4')?'mp4':'webm');
+    document.body.appendChild(a);a.click();a.remove();toast('Video saved. Set it to loop in your player.');
+  };
+  t0=performance.now();exporting=true;btn.disabled=true;rec.start(500);
+  const tick=setInterval(()=>{btn.textContent='Recording… '+Math.max(0,Math.ceil(LOOP-(performance.now()-t0)/1000))+'s'},250);
+  setTimeout(()=>rec.stop(),LOOP*1000+60);
+};
+})();
+</script>
+</body>
+</html>
